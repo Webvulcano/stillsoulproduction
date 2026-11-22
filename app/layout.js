@@ -1,8 +1,8 @@
 import { Geist, Geist_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { LanguageProvider } from "./i18n/LanguageProvider";
 import CmsBridge from "@/components/cms/CmsBridge";
+import SiteAnalytics from "./components/SiteAnalytics";
 import { getCmsDicts } from "@/lib/cms-dict";
 
 const geistSans = Geist({
@@ -95,7 +95,7 @@ export default async function RootLayout({ children }) {
         />
         <LanguageProvider dicts={dicts}>{children}</LanguageProvider>
         <CmsBridge />
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );

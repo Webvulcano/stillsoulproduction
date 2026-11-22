@@ -35,7 +35,7 @@ export default function WeddingVideo({ content, poster, packages = [], reviews =
   return (
     <main className="bg-black text-white">
       {/* 1. Hero */}
-      <ServiceHero h={c.hero} poster={poster ?? HERO_POSTER} video={HERO_VIDEO} onQuote={onQuote} cms={CMS} />
+      <ServiceHero h={c.hero} poster={poster ?? HERO_POSTER} video={HERO_VIDEO} onQuote={onQuote} ctaEvent="Esküvői oldal: ajánlatkérés" cms={CMS} />
 
       {/* 2. Bevezető */}
       <section className={section}>

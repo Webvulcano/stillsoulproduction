@@ -7,7 +7,7 @@ import { inner, buttonPrimary, buttonGhost, cmsAttr } from "./ui";
 // Aloldal-hero: videó (ha van) vagy poszterkép, rajta a látható H1 és két gomb.
 // Mobilon a kis felirat és az alcím rejtve (túl sűrű volt) — a HTML-ben benne marad (SEO).
 // h = { eyebrow, title, titleSub, sub, cta, packagesLink, posterAlt }; cms = CMS page key (data-cms jelölőkhöz)
-export default function ServiceHero({ h, poster, video = null, onQuote, secondaryHref = "#csomagok", cms }) {
+export default function ServiceHero({ h, poster, video = null, onQuote, ctaEvent, secondaryHref = "#csomagok", cms }) {
   const a = (field) => cmsAttr(cms, "hero", field);
   return (
     <section className="relative flex min-h-svh w-full items-end overflow-hidden md:min-h-screen" {...a("poster")}>
@@ -45,7 +45,7 @@ export default function ServiceHero({ h, poster, video = null, onQuote, secondar
           </h1>
           <p className="mt-4 hidden max-w-2xl text-sm text-white/70 md:block md:text-base" {...a("sub")}>{h.sub}</p>
           <div className="mt-8 flex flex-wrap gap-4">
-            <a href="#arajanlat" onClick={onQuote} className={buttonPrimary} {...a("cta")}>
+            <a href="#arajanlat" onClick={onQuote} data-cta={ctaEvent} className={buttonPrimary} {...a("cta")}>
               {h.cta}
             </a>
             <a href={secondaryHref} className={buttonGhost} {...a("secondary")}>

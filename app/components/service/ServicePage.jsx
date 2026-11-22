@@ -30,7 +30,7 @@ export default function ServicePage({ content, cms, rows = [], poster, portfolio
 
   return (
     <main className="bg-black text-white">
-      <ServiceHero h={c.hero} poster={poster} onQuote={onQuote} secondaryHref="#munkaink" cms={cms} />
+      <ServiceHero h={c.hero} poster={poster} onQuote={onQuote} ctaEvent={trackLabel} secondaryHref="#munkaink" cms={cms} />
 
       {/* Bevezető */}
       <section className={section}>

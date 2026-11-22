@@ -39,6 +39,7 @@ export default function ContactInfo() {
             key={label}
             href={href}
             onClick={event ? () => track(event) : undefined}
+            data-cta={event}
             {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
             className="group flex items-center gap-3"
           >

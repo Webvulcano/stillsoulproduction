@@ -193,6 +193,7 @@ export default function Contact({ packages = [], defaultCategory }) {
             </div>
             <button
               type="submit"
+              data-cta="Árajánlat-kérés"
               disabled={status === "sending"}
               className="w-full py-4 text-xs uppercase tracking-widest border border-white/20 hover:bg-white hover:text-black transition-colors duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-white"
             >
