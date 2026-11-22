@@ -38,6 +38,18 @@ export default {
       projectId: "prj_84xqmyv9XDjTbv3Tc8clZAZ5ZE7m",
       teamId: "team_3e4PonEWGDktxZ3jN5cVjuN8",
       conversions: ["Árajánlat-kérés", "Telefonhívás", "Email"],
+      // SEO-oldal „Gombok” szekciója: élő előnézet + kattintásszám. A gombon data-cta="<event>" van.
+      ctaButtons: [
+        { event: "Árajánlat-kérés", label: "Árajánlat küldése", path: "/", kind: "form" },
+        { event: "Telefonhívás", label: "Telefonszám", path: "/", kind: "phone" },
+        { event: "Email", label: "E-mail cím", path: "/", kind: "email" },
+        { event: "Esküvői oldal: ajánlatkérés", label: "Esküvői videó – ajánlatkérés", path: "/eskuvoi-videozas", kind: "quote" },
+        { event: "Esküvői fotós oldal: ajánlatkérés", label: "Esküvői fotó – ajánlatkérés", path: "/eskuvoi-fotozas", kind: "quote" },
+        { event: "Rendezvény oldal: ajánlatkérés", label: "Rendezvény – ajánlatkérés", path: "/rendezveny-fotozas-videozas", kind: "quote" },
+        { event: "Reklámfilm oldal: ajánlatkérés", label: "Reklámfilm – ajánlatkérés", path: "/reklamfilm-keszites", kind: "quote" },
+        { event: "Videoklip oldal: ajánlatkérés", label: "Videoklip – ajánlatkérés", path: "/videoklip-keszites", kind: "quote" },
+        { event: "Portré oldal: ajánlatkérés", label: "Portré – ajánlatkérés", path: "/portre-fotozas", kind: "quote" },
+      ],
     },
   },
   locales: [
