@@ -3,8 +3,8 @@
 import { useLanguage } from "../i18n/LanguageProvider";
 import DragTicker from "./DragTicker";
 
-// „Rólunk mondták” — értékelések az Ügyfél Admin Értékelések moduljából, 2 ellentétes irányú
-// ticker-sorban (4 alatt 1 sor). Minden nézetben ticker; hoverre megáll, húzható.
+// „Rólunk mondták” — értékelések az Ügyfél Admin Értékelések moduljából, mindig 1 ticker-sorban.
+// Minden nézetben ticker; hoverre megáll, húzható.
 // Nincs látható értékelés → a szekció nem jelenik meg.
 const MIN_PER_ROW = 6; // ennyi kártya kell egy sor egyik felébe, hogy széles képernyőn se legyen hézag
 
@@ -63,19 +63,13 @@ export default function Reviews({ reviews }) {
   const { t, locale } = useLanguage();
   if (!reviews?.length) return null;
 
-  // Felváltva a két sorba; 4 alatt egy sor.
-  const twoRows = reviews.length >= 4;
-  const top = twoRows ? reviews.filter((_, i) => i % 2 === 0) : reviews;
-  const bottom = twoRows ? reviews.filter((_, i) => i % 2 === 1) : [];
-
   return (
     <section id="ertekelesek" className="bg-black py-20 text-white md:py-28" aria-labelledby="reviews-title">
       <h2 id="reviews-title" className="mb-10 text-center text-xs uppercase tracking-[0.3em] text-white/40" data-cms="home.reviews.title">
         {t.reviews.title}
       </h2>
-      <div className="space-y-5 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]" data-cms="@reviews">
-        <DragTicker dir="left">{rowCards(top, locale, "t")}</DragTicker>
-        {bottom.length > 0 && <DragTicker dir="right">{rowCards(bottom, locale, "b")}</DragTicker>}
+      <div className="[mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]" data-cms="@reviews">
+        <DragTicker dir="left">{rowCards(reviews, locale, "t")}</DragTicker>
       </div>
     </section>
   );
