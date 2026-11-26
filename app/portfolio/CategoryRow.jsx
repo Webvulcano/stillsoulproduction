@@ -8,25 +8,32 @@ import { thumbUrl, itemTitle } from "./data";
 import CoverImage from "./CoverImage";
 
 // Egy kategória-szekció: cím + vízszintesen léptető kártya-sor.
-// - léptet pontosan 1 kártyányit (sima ~0.4s glide), majd 1s szünet, ismét
+// - léptet pontosan 1 kártyányit: CSS transform-transition a belső sávon (a böngésző külön szálon
+//   animál, mobilon nem akad), a végén a transform → scrollLeft csere egy képkockán belül; majd szünet
 // - a képek jobbra vándorolnak (scrollLeft csökken); balról jönnek be az újak
 // - VÉGTELENÍTETT: a kártyák többszörözve (REPS) → seamless loop, egy referencia többször látszik
 // - hover / fókusz / húzás alatt megáll, utána folytatódik
 // - swipe / drag-to-scroll pointer-eseményekkel; a húzás nem süti el a klikket
-const REPS = 4; // hányszor ismételjük a listát a seamless loophoz
-const GLIDE_MS = 800; // egy lépés hossza
+// Hányszor ismételjük a listát a seamless loophoz: a lehető legkevesebb (min. 2), de annyi,
+// hogy a [2*step, 2*step+wrap) sávban mozogva mindig legyen tartalom a látható rész mögött
+// (alsó határ 2*step: egy bal lépés után se érjen a sor elejére, ahol a px-8 térköz üresen látszana).
+// Becslés a legrosszabb esetre: desktop kártya 360+16 px, max. konténer 1200 px.
+const EST_STEP = 376;
+const EST_VIEW = 1200;
+const repsFor = (n) => Math.max(2, 1 + Math.ceil((3 * EST_STEP + EST_VIEW) / (Math.max(1, n) * EST_STEP)));
+const GLIDE_MS = 1400; // egy lépés hossza (lassú, kimért mozgás)
 const PAUSE_MS = 1500; // szünet két lépés között
 const GAP_PX = 16; // gap-4
 const DRAG_THRESHOLD = 6; // px — efölött húzásnak számít, klikk elnyomva
 
-const easeInOut = (t) =>
-  t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-export default function CategoryRow({ title, items, onSelect, reverse = false, id, titleAs: Title = "h2", links = [] }) {
+export default function CategoryRow({ title, items, onSelect, reverse = false, id, titleAs: Title = "h2", links = [], soloOnMobile = false }) {
   const { locale } = useLanguage();
   const scrollerRef = useRef(null);
+  const trackRef = useRef(null); // a kártyákat tartó belső sáv (ezt mozgatja a transform)
+  const stopGlideRef = useRef(() => {}); // futó lépés azonnali leállítása (érintés/húzás)
   const [linksOpen, setLinksOpen] = useState(false); // mobil: cím alatti aloldal-linkek nyitva
   const pausedRef = useRef(false);
+  const offCenterRef = useRef(false); // soloOnMobile: a sor nincs a képernyő közepén → áll
   const dragRef = useRef({ active: false, moved: false, startX: 0, startLeft: 0 });
   const stepRef = useRef(320); // egy kártya + gap (mérve)
   const wrapRef = useRef(0); // egy teljes kör szélessége = items.length * step
@@ -39,8 +46,8 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
     if (!el) return;
 
     let cancelled = false;
-    let raf = 0;
     let timer = 0;
+    let glideTimer = 0;
 
     const measure = () => {
       const first = el.querySelector("[data-card]");
@@ -49,41 +56,50 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
       wrapRef.current = items.length * stepRef.current;
     };
 
-    // scrollLeft a [wrap, 2*wrap] sávban marad; ott a tartalom azonos → seamless.
-    const normalize = () => {
-      const wrap = wrapRef.current;
-      if (wrap <= 0) return;
-      while (el.scrollLeft < wrap) el.scrollLeft += wrap;
-      while (el.scrollLeft >= 2 * wrap) el.scrollLeft -= wrap;
-    };
+    const normalize = () => normalizeBand();
 
+    // Egy lépés: a belső sávot transformmal toljuk el (kompozitor-animáció, nincs képkockánkénti JS),
+    // a végén ugyanabban a képkockában transform → scrollLeft. Megszakításkor (érintés/húzás)
+    // az aktuális eltolást váltjuk át scrollLeftre, így a natív görgetés onnan folytatja.
     const glide = (dist) =>
       new Promise((res) => {
-        const start = el.scrollLeft;
-        let t0 = null;
-        let last = null;
-        const frame = (ts) => {
-          // érintésnél a natív görgetés viszi → szakítsuk meg a lépést
-          if (cancelled || dragRef.current.active || touchingRef.current)
-            return res();
-          if (t0 == null) {
-            t0 = ts;
-            last = ts;
-          }
-          // Érintés/hover alatt fagyasszuk be a lépést: az eltelt időt ne számítsuk.
-          if (pausedRef.current) {
-            t0 += ts - last;
-            last = ts;
-            raf = requestAnimationFrame(frame);
-            return;
-          }
-          last = ts;
-          const p = Math.min(1, (ts - t0) / GLIDE_MS);
-          el.scrollLeft = start + dist * easeInOut(p);
-          if (p < 1) raf = requestAnimationFrame(frame);
-          else res();
+        const track = trackRef.current;
+        if (!track) return res();
+        let finished = false;
+        const commit = (shift) => {
+          track.style.transition = "none";
+          track.style.transform = "";
+          track.style.willChange = "";
+          el.scrollLeft += shift;
         };
-        raf = requestAnimationFrame(frame);
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(glideTimer);
+          track.removeEventListener("transitionend", done);
+          stopGlideRef.current = () => {};
+          commit(dist);
+          res();
+        };
+        stopGlideRef.current = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(glideTimer);
+          track.removeEventListener("transitionend", done);
+          stopGlideRef.current = () => {};
+          // aktuális (félúton lévő) eltolás kiolvasása
+          const m = new DOMMatrixReadOnly(getComputedStyle(track).transform);
+          commit(-m.m41);
+          res();
+        };
+        track.style.willChange = "transform";
+        track.style.transition = `transform ${GLIDE_MS}ms cubic-bezier(0.65, 0, 0.35, 1)`;
+        track.addEventListener("transitionend", done);
+        glideTimer = setTimeout(done, GLIDE_MS + 200); // biztonsági háló, ha nincs transitionend
+        // következő képkockában indul, hogy a transition biztosan érvényesüljön
+        requestAnimationFrame(() => {
+          if (!finished) track.style.transform = `translate3d(${-dist}px, 0, 0)`;
+        });
       });
 
     const sleep = (ms) =>
@@ -92,7 +108,7 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
       });
 
     const waitWhileBlocked = async () => {
-      while (!cancelled && (pausedRef.current || dragRef.current.active)) {
+      while (!cancelled && (pausedRef.current || dragRef.current.active || offCenterRef.current)) {
         await sleep(120);
       }
     };
@@ -101,7 +117,8 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
       // várjunk a layoutra / képek méretére
       await sleep(60);
       measure();
-      el.scrollLeft = wrapRef.current; // induló pozíció a sáv alján
+      el.scrollLeft = wrapRef.current; // induló pozíció: a 2. példány eleje (balra is van kártya)
+      normalize();
 
       while (!cancelled) {
         await waitWhileBlocked();
@@ -109,7 +126,8 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
         // reverse=false → scrollLeft csökken (képek jobbra); reverse=true → ellentétes
         await glide(reverse ? stepRef.current : -stepRef.current);
         if (cancelled) break;
-        normalize();
+        // érintés/húzás közben ne ugorjunk (a natív görgetés viszi; utána ők normalizálnak)
+        if (!touchingRef.current && !dragRef.current.active) normalize();
         await sleep(PAUSE_MS);
       }
     };
@@ -124,12 +142,46 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
 
     return () => {
       cancelled = true;
-      cancelAnimationFrame(raf);
       clearTimeout(timer);
+      clearTimeout(glideTimer);
+      stopGlideRef.current();
       clearTimeout(touchTimerRef.current);
       window.removeEventListener("resize", onResize);
     };
   }, [items, reverse]);
+
+  // soloOnMobile: mobilon egyszerre csak egy sor mozog — az, amelyik a képernyő közepén van.
+  // Vékony sáv a viewport közepén (2%); a sorok közti térköz nagyobb, így max. egy sor metszi.
+  useEffect(() => {
+    if (!soloOnMobile) return;
+    const el = scrollerRef.current?.closest("section");
+    if (!el) return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    let observer = null;
+    const setup = () => {
+      observer?.disconnect();
+      observer = null;
+      if (!mq.matches) {
+        offCenterRef.current = false;
+        return;
+      }
+      offCenterRef.current = true;
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          offCenterRef.current = !entry.isIntersecting;
+        },
+        { rootMargin: "-49% 0px -49% 0px" }
+      );
+      observer.observe(el);
+    };
+    setup();
+    mq.addEventListener("change", setup);
+    return () => {
+      observer?.disconnect();
+      mq.removeEventListener("change", setup);
+      offCenterRef.current = false;
+    };
+  }, [soloOnMobile]);
 
   const pause = () => {
     pausedRef.current = true;
@@ -138,19 +190,23 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
     pausedRef.current = false;
   };
 
-  const normalizeBand = () => {
+  // scrollLeft a [2*step, 2*step+wrap) sávban marad; ott a tartalom ismétlődik → seamless ugrás.
+  // (A repsFor() garantálja, hogy a sáv széléről egy lépést mindkét irányba is van tartalom.)
+  function normalizeBand() {
     const el = scrollerRef.current;
     const wrap = wrapRef.current;
+    const step = stepRef.current;
     if (!el || wrap <= 0) return;
-    while (el.scrollLeft < wrap) el.scrollLeft += wrap;
-    while (el.scrollLeft >= 2 * wrap) el.scrollLeft -= wrap;
-  };
+    while (el.scrollLeft < 2 * step) el.scrollLeft += wrap;
+    while (el.scrollLeft >= 2 * step + wrap) el.scrollLeft -= wrap;
+  }
 
-  // Egér-drag (csak egérre; érintésnél a natív görgetés viszi — lásd touch-action: pan-x).
+  // Egér-drag (csak egérre; érintésnél a natív görgetés viszi — lásd touch-action).
   const onPointerDown = (e) => {
     if (e.pointerType !== "mouse") return;
     const el = scrollerRef.current;
     if (!el) return;
+    stopGlideRef.current(); // futó lépés → scrollLeft, a húzás onnan indul
     dragRef.current = {
       active: true,
       moved: false,
@@ -174,9 +230,10 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
     resume();
   };
 
-  // Érintés: natív vízszintes görgetés (pan-x). Az auto-step szünetel érintés
+  // Érintés: natív görgetés (pan-x pan-y: a böngésző az ujj iránya szerint dönt — vízszintesen a sor, függőlegesen az oldal mozog). Az auto-step szünetel érintés
   // alatt, és a momentum lecsengése után (kis késleltetés) folytatódik.
   const onTouchStart = () => {
+    stopGlideRef.current(); // futó lépés → scrollLeft, a natív görgetés onnan viszi
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
     touchingRef.current = true; // azonnal állítsa le az animációt
     pause();
@@ -203,7 +260,8 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
 
   // Végtelenített lista: az itemeket REPS-szer ismételjük.
   const loop = [];
-  for (let r = 0; r < REPS; r++) {
+  const reps = repsFor(items.length);
+  for (let r = 0; r < reps; r++) {
     for (const it of items) loop.push({ it, rep: r });
   }
 
@@ -295,8 +353,9 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
         onTouchCancel={onTouchEnd}
         data-cms="@gallery"
         className="flex items-start gap-4 overflow-x-auto px-8 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ touchAction: "pan-x", cursor: "grab", scrollBehavior: "auto" }}
+        style={{ touchAction: "pan-x pan-y", cursor: "grab", scrollBehavior: "auto" }}
       >
+        <div ref={trackRef} className="flex shrink-0 items-start gap-4">
         {loop.map(({ it, rep }) => {
           const isVideo = it.kind !== "photo";
           const isPhoto = !isVideo;
@@ -341,6 +400,7 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
             </button>
           );
         })}
+        </div>
       </div>
     </section>
   );

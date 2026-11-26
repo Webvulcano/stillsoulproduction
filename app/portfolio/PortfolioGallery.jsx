@@ -64,6 +64,7 @@ export default function PortfolioGallery({ items = [], categories = [] }) {
             items={s.items}
             onSelect={handleSelect}
             reverse={i % 2 === 1}
+            soloOnMobile
           />
         ))}
       </div>
