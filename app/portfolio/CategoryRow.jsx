@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { FaPlay } from "react-icons/fa";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { thumbUrl, itemTitle } from "./data";
@@ -21,9 +22,10 @@ const DRAG_THRESHOLD = 6; // px — efölött húzásnak számít, klikk elnyomv
 const easeInOut = (t) =>
   t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
-export default function CategoryRow({ title, items, onSelect, reverse = false, id, titleAs: Title = "h2" }) {
+export default function CategoryRow({ title, items, onSelect, reverse = false, id, titleAs: Title = "h2", links = [] }) {
   const { locale } = useLanguage();
   const scrollerRef = useRef(null);
+  const [linksOpen, setLinksOpen] = useState(false); // mobil: cím alatti aloldal-linkek nyitva
   const pausedRef = useRef(false);
   const dragRef = useRef({ active: false, moved: false, startX: 0, startLeft: 0 });
   const stepRef = useRef(320); // egy kártya + gap (mérve)
@@ -208,10 +210,71 @@ export default function CategoryRow({ title, items, onSelect, reverse = false, i
   return (
     <section id={id} className="mb-14 scroll-mt-28">
       {/* titleAs: aloldalon h3 (a szekció h2 alatt); cím nélkül nincs fejléc */}
+      {/* links: kapcsolódó aloldalak (csak a /portfolio oldalon adjuk át).
+          Desktop: a cím mellett jobbra. Mobil: a cím lenyíló, koppintásra nyílnak a linkek. */}
       {title && (
-        <Title className="mb-4 px-8 text-lg font-medium tracking-wide text-white/90 sm:text-xl">
-          {title}
-        </Title>
+        <div className="mb-4 px-8">
+          <div className="flex items-baseline justify-between gap-6">
+            <Title
+              onClick={links.length > 0 ? () => setLinksOpen((v) => !v) : undefined}
+              className={`text-lg font-medium tracking-wide text-white/90 sm:text-xl ${
+                links.length > 0 ? "cursor-pointer sm:cursor-auto" : ""
+              }`}
+            >
+              {title}
+              {links.length > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLinksOpen((v) => !v);
+                  }}
+                  className="ml-2 inline-flex p-1 align-middle text-white/60 transition-colors hover:text-white sm:hidden"
+                  aria-label={linksOpen ? "Kapcsolódó oldalak bezárása" : "Kapcsolódó oldalak megnyitása"}
+                  aria-expanded={linksOpen}
+                >
+                  <svg aria-hidden viewBox="0 0 10 6" className={`h-2 w-3 transition-transform duration-200 ${linksOpen ? "rotate-180" : ""}`}>
+                    <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                  </svg>
+                </button>
+              )}
+            </Title>
+            {links.length > 0 && (
+              <div className="hidden flex-wrap justify-end gap-x-6 gap-y-1 sm:flex">
+                {links.map((l) => (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    className="text-xs uppercase tracking-widest text-white/60 underline-offset-4 transition-colors hover:text-white hover:underline"
+                  >
+                    {l.label} →
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+          {links.length > 0 && (
+            <div
+              className={`grid transition-all duration-300 ease-out sm:hidden ${
+                linksOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+              }`}
+            >
+              <ul className="flex flex-col overflow-hidden">
+                {links.map((l, i) => (
+                  <li key={l.href} className={i === 0 ? "pt-3" : ""}>
+                    <Link
+                      href={l.href}
+                      tabIndex={linksOpen ? undefined : -1}
+                      className="block py-2 text-xs uppercase tracking-widest text-white/60 underline-offset-4 transition-colors hover:text-white hover:underline"
+                    >
+                      {l.label} →
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
 
       <div

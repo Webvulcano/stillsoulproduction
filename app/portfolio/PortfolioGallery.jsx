@@ -5,6 +5,17 @@ import { useLanguage } from "../i18n/LanguageProvider";
 import CategoryRow from "./CategoryRow";
 import VideoModal from "./VideoModal";
 import ImageLightbox from "./ImageLightbox";
+import { SERVICE_PAGES_PUBLIC } from "@/lib/features";
+import { SERVICE_LINKS, CATEGORY_SERVICE_LINKS } from "../components/serviceLinks";
+
+// Sor-cím melletti aloldal-linkek (csak ha az aloldalak nyilvánosak).
+const linksFor = (slug, t) =>
+  SERVICE_PAGES_PUBLIC
+    ? (CATEGORY_SERVICE_LINKS[slug] ?? [])
+        .map((key) => SERVICE_LINKS.find((l) => l.key === key))
+        .filter(Boolean)
+        .map((l) => ({ href: l.href, label: t.serviceMenu[l.key] }))
+    : [];
 
 // Portfólió-galéria: kategóriánként tagolt, oldalra lapozós referencia-sorok.
 // A sorok a DB-kategóriák sort_order sorrendjét követik; üres sorok kimaradnak.
@@ -49,6 +60,7 @@ export default function PortfolioGallery({ items = [], categories = [] }) {
             key={s.slug}
             id={`row-${s.slug}`}
             title={s.title}
+            links={linksFor(s.slug, t)}
             items={s.items}
             onSelect={handleSelect}
             reverse={i % 2 === 1}

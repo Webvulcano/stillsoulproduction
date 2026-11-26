@@ -5,12 +5,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useLanguage } from "../i18n/LanguageProvider";
+import { SERVICE_PAGES_PUBLIC } from "@/lib/features";
+import { SERVICE_LINKS } from "./serviceLinks";
 
 // section = főoldali horgony (scroll-spy), route = külön oldal (pl. portfólió)
 const navItems = [
   { key: "rolunk", section: "rolunk" },
   { key: "portfolio", route: "/portfolio" },
-  { key: "szolgaltatasok", section: "szolgaltatasok" },
+  // children: lenyíló a szolgáltatás-aloldalakkal (csak ha nyilvánosak)
+  { key: "szolgaltatasok", section: "szolgaltatasok", children: SERVICE_PAGES_PUBLIC },
   { key: "arajanlat", section: "arajanlat" },
   { key: "kapcsolat", section: "kapcsolat" },
 ];
@@ -26,13 +29,17 @@ export default function Navbar() {
   const [active, setActive] = useState("");
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(false); // mobil: szolgáltatás-almenü nyitva
 
   // egy menüpont célja: route ha külön oldal, különben főoldali horgony.
   // Nem a főoldalon a horgony "/#szekcio" — előbb a főoldalra navigál.
   const hrefFor = (item) =>
     item.route ? item.route : isHome ? `#${item.section}` : `/#${item.section}`;
+  const onServicePage = SERVICE_LINKS.some((l) => pathname === l.href);
   const isActive = (item) =>
-    item.route ? pathname.startsWith(item.route) : active === `#${item.section}`;
+    item.route
+      ? pathname.startsWith(item.route)
+      : (item.children && onServicePage) || active === `#${item.section}`;
 
   // intro-handoff: a logó csak akkor jelenik meg, ha az intro lefutott.
   // Nem a főoldalon nincs intro → azonnal látszik.
@@ -166,16 +173,50 @@ export default function Navbar() {
               : "opacity-100 translate-y-0"
           }`}
         >
-          {navItems.map((item) => (
-            <Link
-              key={item.key}
-              href={hrefFor(item)}
-              className={linkClass(item)}
-            >
-              <span data-cms={`home.nav.${item.key}`}>{t.nav[item.key]}</span>
-              <span className={underlineClass(item)} />
-            </Link>
-          ))}
+          {navItems.map((item) =>
+            item.children ? (
+              // Lenyíló: hoverre és billentyűzet-fókuszra (focus-within) nyílik
+              <div key={item.key} className="group/dd relative">
+                <Link href={hrefFor(item)} className={`${linkClass(item)} inline-flex items-center gap-1.5`}>
+                  <span data-cms={`home.nav.${item.key}`}>{t.nav[item.key]}</span>
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 10 6"
+                    className="h-1.5 w-2.5 transition-transform duration-200 group-hover/dd:rotate-180 group-focus-within/dd:rotate-180"
+                  >
+                    <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                  </svg>
+                  <span className={underlineClass(item)} />
+                </Link>
+                <div className="invisible absolute left-1/2 top-full -translate-x-1/2 pt-5 opacity-0 transition-all duration-200 group-hover/dd:visible group-hover/dd:opacity-100 group-focus-within/dd:visible group-focus-within/dd:opacity-100">
+                  <ul className="min-w-60 border border-white/10 bg-black">
+                    {SERVICE_LINKS.map((l) => (
+                      <li key={l.href}>
+                        <Link
+                          href={l.href}
+                          aria-current={pathname === l.href ? "page" : undefined}
+                          className={`block whitespace-nowrap px-6 py-2.5 text-xs uppercase tracking-wider transition-colors hover:bg-white/10 hover:text-white ${
+                            pathname === l.href ? "text-white" : "text-white/70"
+                          }`}
+                        >
+                          {t.serviceMenu[l.key]}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <Link
+                key={item.key}
+                href={hrefFor(item)}
+                className={linkClass(item)}
+              >
+                <span data-cms={`home.nav.${item.key}`}>{t.nav[item.key]}</span>
+                <span className={underlineClass(item)} />
+              </Link>
+            )
+          )}
 
           <span className="mx-1 h-4 w-px bg-white/30" aria-hidden />
 
@@ -236,19 +277,59 @@ export default function Navbar() {
         }`}
       >
         <nav className="flex flex-col items-center gap-7">
-          {navItems.map((item, i) => (
-            <Link
-              key={item.key}
-              href={hrefFor(item)}
-              onClick={() => setMenuOpen(false)}
-              style={staggerStyle(i)}
-              className={`${itemClass} text-lg uppercase tracking-widest ${
-                isActive(item) ? "text-white" : "text-white/70"
-              }`}
-            >
-              <span data-cms={`home.nav.${item.key}`}>{t.nav[item.key]}</span>
-            </Link>
-          ))}
+          {navItems.map((item, i) => {
+            const link = (
+              <Link
+                key={item.key}
+                href={hrefFor(item)}
+                onClick={() => setMenuOpen(false)}
+                style={item.children ? undefined : staggerStyle(i)}
+                className={`${item.children ? "" : itemClass} text-lg uppercase tracking-widest ${
+                  isActive(item) ? "text-white" : "text-white/70"
+                }`}
+              >
+                <span data-cms={`home.nav.${item.key}`}>{t.nav[item.key]}</span>
+              </Link>
+            );
+            if (!item.children) return link;
+            // Szolgáltatások: felirat → főoldali szekció, nyíl → almenü ki/be
+            return (
+              <div key={item.key} style={staggerStyle(i)} className={`${itemClass} flex flex-col items-center`}>
+                <div className="flex items-center gap-3">
+                  {link}
+                  <button
+                    type="button"
+                    onClick={() => setSubOpen((v) => !v)}
+                    className="p-1 text-white/70 transition-colors hover:text-white"
+                    aria-label={subOpen ? "Szolgáltatások almenü bezárása" : "Szolgáltatások almenü megnyitása"}
+                    aria-expanded={subOpen}
+                  >
+                    <svg aria-hidden viewBox="0 0 10 6" className={`h-2 w-3 transition-transform duration-200 ${subOpen ? "rotate-180" : ""}`}>
+                      <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                    </svg>
+                  </button>
+                </div>
+                <div className={`grid transition-all duration-300 ease-out ${subOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+                  <ul className="flex flex-col items-center gap-3 overflow-hidden pt-4">
+                    {SERVICE_LINKS.map((l) => (
+                      <li key={l.href}>
+                        <Link
+                          href={l.href}
+                          tabIndex={subOpen ? undefined : -1}
+                          onClick={() => setMenuOpen(false)}
+                          className={`text-sm uppercase tracking-widest underline-offset-4 transition-colors hover:text-white hover:underline ${
+                            pathname === l.href ? "text-white" : "text-white/50"
+                          }`}
+                        >
+                          {t.serviceMenu[l.key]}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            );
+          })}
 
           <div
             style={staggerStyle(navItems.length)}

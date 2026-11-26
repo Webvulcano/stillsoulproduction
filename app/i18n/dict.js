@@ -7,6 +7,15 @@ export const dict = {
       arajanlat: "Árajánlat",
       kapcsolat: "Kapcsolat",
     },
+    // Szolgáltatás-aloldalak rövid nevei: navbar lenyíló (app/components/serviceLinks.js)
+    serviceMenu: {
+      eskuvoiVideo: "Esküvői videózás",
+      eskuvoiFoto: "Esküvői fotózás",
+      portre: "Portré fotózás",
+      rendezveny: "Rendezvény fotó & videó",
+      videoklip: "Videoklip készítés",
+      reklamfilm: "Reklámfilm készítés",
+    },
     about: {
       title: "Rólunk",
       p1: "A StillSoul Production egy kreatív tartalmakat gyártó csapat. Legyen szó márka megkeresésről, reklámfilmről, social média tartalom gyártásáról, kreatív fotózásról vagy céges eseményről, fordulj felénk bizalommal. Az ország bármely pontjára vagy határon kívülre is elmegyünk. Nálunk a vevői igények az elsők, ezért az árazásunk is mindig személyre szabott.",
@@ -136,6 +145,14 @@ export const dict = {
       szolgaltatasok: "Services",
       arajanlat: "Get a Quote",
       kapcsolat: "Contact",
+    },
+    serviceMenu: {
+      eskuvoiVideo: "Wedding videography",
+      eskuvoiFoto: "Wedding photography",
+      portre: "Portrait photography",
+      rendezveny: "Event photo & video",
+      videoklip: "Music videos",
+      reklamfilm: "Commercials",
     },
     about: {
       title: "About us",
