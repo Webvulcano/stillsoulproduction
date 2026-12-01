@@ -23,10 +23,18 @@ const nextConfig = {
   // pl. https://analytics.webvulcano.hu). Redirect, nem proxy → a Google login
   // az admin saját domainjén fut. Env nélkül no-op.
   async redirects() {
+    // Kanonikus domain: stillsoulproduction.hu (www nélkül). Vercelben NE állíts be fordított (→ www) redirectet, mert hurok lesz.
+    const wwwToApex = {
+      source: "/:path*",
+      has: [{ type: "host", value: "www.stillsoulproduction.hu" }],
+      destination: "https://stillsoulproduction.hu/:path*",
+      permanent: true,
+    };
     const base = process.env.DASHBOARD_URL?.replace(/\/+$/, "");
     const slug = process.env.CMS_SITE_SLUG;
-    if (!base || !slug) return [];
+    if (!base || !slug) return [wwwToApex];
     return [
+      wwwToApex,
       { source: "/admin", destination: `${base}/${slug}`, permanent: false },
       { source: "/admin/:path*", destination: `${base}/${slug}/:path*`, permanent: false },
     ];
